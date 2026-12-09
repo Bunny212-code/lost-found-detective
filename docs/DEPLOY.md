@@ -25,7 +25,7 @@ npm run db:migrate
 ### Step A — Create a Neon Postgres Database
 
 1. Sign in at [neon.tech](https://neon.tech) and create a free project.
-2. Copy the pooled connection string (`postgresql://...?sslmode=require`).
+2. Copy the pooled connection string (`postgresql://...?sslmode=verify-full`). Use `sslmode=verify-full` to silence `pg` SSL warnings.
 3. Ensure `pgvector` is enabled (the first migration automatically runs `CREATE EXTENSION IF NOT EXISTS vector;`).
 
 ### Step B — Deploy on Render
