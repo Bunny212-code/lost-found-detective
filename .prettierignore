@@ -5,3 +5,4 @@ coverage/
 plugin.json
 skills-lock.json
 package-lock.json
+*.tsbuildinfo
