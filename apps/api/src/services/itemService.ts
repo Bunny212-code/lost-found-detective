@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import {
   PrivateItemSchema,
   PublicItemSchema,
@@ -187,8 +187,8 @@ export class DrizzleItemRepository implements ItemRepository {
     const oppositeType: ItemType = source.type === "lost" ? "found" : "lost";
     const timeCondition =
       source.type === "lost"
-        ? sql`${items.eventTime} >= ${source.eventTime}`
-        : sql`${items.eventTime} <= ${source.eventTime}`;
+        ? gte(items.eventTime, source.eventTime)
+        : lte(items.eventTime, source.eventTime);
 
     const categoryCondition = source.category
       ? sql`(${items.category} = ${source.category} OR ${items.category} IS NULL OR ${items.category} = 'other')`
@@ -197,14 +197,18 @@ export class DrizzleItemRepository implements ItemRepository {
     const hasEmbedding = Boolean(source.embedding && source.embedding.length > 0);
     const vecLiteral = hasEmbedding ? `[${source.embedding!.join(",")}]` : null;
 
-    const distanceExpr =
-      source.latitude !== null && source.longitude !== null
-        ? sql`CASE WHEN ${items.latitude} IS NOT NULL AND ${items.longitude} IS NOT NULL THEN SQRT(POWER(${items.latitude} - ${source.latitude}, 2) + POWER(${items.longitude} - ${source.longitude}, 2)) ELSE 999 END`
-        : sql`0`;
-
-    const similarityExpr = vecLiteral
-      ? sql`CASE WHEN ${items.embedding} IS NOT NULL THEN (${items.embedding} <=> ${vecLiteral}::vector) ELSE 1.0 END`
-      : sql`0`;
+    const orderClauses = [];
+    if (vecLiteral) {
+      orderClauses.push(
+        sql`CASE WHEN ${items.embedding} IS NOT NULL THEN (${items.embedding} <=> ${vecLiteral}::vector) ELSE 1.0 END ASC`
+      );
+    }
+    if (source.latitude !== null && source.longitude !== null) {
+      orderClauses.push(
+        sql`CASE WHEN ${items.latitude} IS NOT NULL AND ${items.longitude} IS NOT NULL THEN SQRT(POWER(${items.latitude} - ${source.latitude}, 2) + POWER(${items.longitude} - ${source.longitude}, 2)) ELSE 999 END ASC`
+      );
+    }
+    orderClauses.push(desc(items.createdAt));
 
     const rows = await this.db
       .select()
@@ -218,7 +222,7 @@ export class DrizzleItemRepository implements ItemRepository {
           categoryCondition
         )
       )
-      .orderBy(sql`${similarityExpr} ASC, ${distanceExpr} ASC, ${items.createdAt} DESC`)
+      .orderBy(...orderClauses)
       .limit(limit);
 
     return rows;
