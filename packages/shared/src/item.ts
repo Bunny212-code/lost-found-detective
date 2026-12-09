@@ -31,6 +31,7 @@ export const PublicItemSchema = z.object({
   distinguishingFeatures: z.array(z.string()).nullable(),
   condition: z.string().nullable(),
   isSensitive: z.boolean(),
+  needsReview: z.boolean().default(false),
   photoUrl: z.string().nullable(),
   locationText: z.string(),
   latitude: z.number().nullable(),
@@ -47,6 +48,7 @@ export const PrivateItemSchema = PublicItemSchema.extend({
   reporterId: z.string().uuid(),
   custodyLocation: z.string().nullable(),
   hiddenDetails: z.record(z.string()).nullable(),
+  sensitiveReason: z.string().nullable().optional(),
 });
 export type PrivateItem = z.infer<typeof PrivateItemSchema>;
 

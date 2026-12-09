@@ -8,7 +8,7 @@ export interface ImageAttachment {
 export interface GenerateJsonRequest<TOutput> {
   systemPrompt: string;
   userPrompt: string;
-  schema: z.ZodType<TOutput>;
+  schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>;
   image?: ImageAttachment;
 }
 

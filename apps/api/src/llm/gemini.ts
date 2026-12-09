@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { EMBEDDING_DIMENSIONS } from "@lost-found/shared";
 import type { GenerateJsonRequest, LLMClient } from "./client.js";
 import { withRetryBackoff } from "./retry.js";
 
@@ -71,12 +72,17 @@ export class GeminiLLMClient implements LLMClient {
       this.ai.models.embedContent({
         model: this.embedModel,
         contents: text,
+        config: {
+          outputDimensionality: EMBEDDING_DIMENSIONS,
+        },
       })
     );
 
     const values = response.embeddings?.[0]?.values;
-    if (!values || values.length === 0) {
-      throw new Error("Gemini embedContent returned an empty embedding vector");
+    if (!values || values.length !== EMBEDDING_DIMENSIONS) {
+      throw new Error(
+        `Gemini embedContent returned ${values?.length ?? 0} dimensions; expected ${EMBEDDING_DIMENSIONS}`
+      );
     }
     return values;
   }

@@ -20,6 +20,7 @@ export interface ItemsRouterDeps {
   itemRepo: ItemRepository;
   storage: StorageService;
   env: AppEnv;
+  onItemCreated?: (itemId: string) => void;
 }
 
 const ListQuerySchema = z.object({
@@ -29,7 +30,12 @@ const ListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
-export function createItemsRouter({ itemRepo, storage, env }: ItemsRouterDeps): Router {
+export function createItemsRouter({
+  itemRepo,
+  storage,
+  env,
+  onItemCreated,
+}: ItemsRouterDeps): Router {
   const router = Router();
   const uploadMiddleware = parsePhotoUpload(env.MAX_FILE_SIZE_MB);
 
@@ -48,6 +54,7 @@ export function createItemsRouter({ itemRepo, storage, env }: ItemsRouterDeps): 
 
     const created = await itemRepo.create({
       type,
+      status: onItemCreated ? "analysing" : "reported",
       reporterId: req.user!.id,
       title: parsed.data.title,
       description: parsed.data.description,
@@ -59,6 +66,10 @@ export function createItemsRouter({ itemRepo, storage, env }: ItemsRouterDeps): 
       eventTime: new Date(parsed.data.eventTime),
       custodyLocation: type === "found" ? (parsed.data.custodyLocation ?? null) : null,
     });
+
+    if (onItemCreated) {
+      onItemCreated(created.id);
+    }
 
     const payload = await toPrivateItem(created, storage);
     res.status(201).json(payload);
@@ -98,6 +109,16 @@ export function createItemsRouter({ itemRepo, storage, env }: ItemsRouterDeps): 
         total,
       })
     );
+  });
+
+  router.get("/mine", requireAuth(env), async (req, res) => {
+    const { items } = await itemRepo.list({
+      reporterId: req.user!.id,
+      page: 1,
+      limit: 50,
+    });
+    const privateItems = await Promise.all(items.map((item) => toPrivateItem(item, storage)));
+    res.json({ items: privateItems });
   });
 
   router.get("/media/:key", async (req, res) => {

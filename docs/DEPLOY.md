@@ -53,5 +53,7 @@ npm run db:migrate
    - `APP_VERSION=0.1.0`
    - `GEMINI_MODEL=gemini-3.8-flash`
    - `GEMINI_EMBED_MODEL=gemini-embedding-001` (requested at 768 dimensions)
+   - `MATCH_THRESHOLD_HIGH=75`
+   - `MATCH_THRESHOLD_LOW=40`
 
 On startup in production, the server runs Drizzle migrations automatically before listening. Pushing to `main` triggers an automatic redeploy on Render.

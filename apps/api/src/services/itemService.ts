@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import {
   PrivateItemSchema,
   PublicItemSchema,
@@ -27,16 +27,20 @@ export interface ItemRecord {
   condition: string | null;
   hiddenDetails: Record<string, string> | null;
   isSensitive: boolean;
+  sensitiveReason: string | null;
+  needsReview: boolean;
   locationText: string;
   latitude: number | null;
   longitude: number | null;
   eventTime: Date;
   custodyLocation: string | null;
+  embedding?: number[] | null;
   createdAt: Date;
 }
 
 export interface CreateItemInput {
   type: ItemType;
+  status?: ItemStatus;
   reporterId: string;
   title: string;
   description: string;
@@ -49,9 +53,25 @@ export interface CreateItemInput {
   custodyLocation: string | null;
 }
 
+export interface UpdateIntakeInput {
+  status: ItemStatus;
+  title?: string;
+  category?: string;
+  color?: string;
+  brand?: string | null;
+  distinguishingFeatures?: string[];
+  condition?: string;
+  hiddenDetails?: Record<string, string> | null;
+  isSensitive?: boolean;
+  sensitiveReason?: string | null;
+  needsReview: boolean;
+  embedding?: number[] | null;
+}
+
 export interface ListItemsFilter {
   type?: ItemType;
   status?: ItemStatus;
+  reporterId?: string;
   page: number;
   limit: number;
 }
@@ -60,6 +80,9 @@ export interface ItemRepository {
   create(input: CreateItemInput): Promise<ItemRecord>;
   findById(id: string): Promise<ItemRecord | null>;
   list(filter: ListItemsFilter): Promise<{ items: ItemRecord[]; total: number }>;
+  updateIntakeResult(id: string, data: UpdateIntakeInput): Promise<ItemRecord>;
+  updateStatus(id: string, status: ItemStatus): Promise<ItemRecord>;
+  findMatchCandidates(source: ItemRecord, limit?: number): Promise<ItemRecord[]>;
 }
 
 export class DrizzleItemRepository implements ItemRepository {
@@ -70,6 +93,7 @@ export class DrizzleItemRepository implements ItemRepository {
       .insert(items)
       .values({
         type: input.type,
+        status: input.status ?? "analysing",
         reporterId: input.reporterId,
         title: input.title,
         description: input.description,
@@ -98,6 +122,7 @@ export class DrizzleItemRepository implements ItemRepository {
     const conditions = [];
     if (filter.type) conditions.push(eq(items.type, filter.type));
     if (filter.status) conditions.push(eq(items.status, filter.status));
+    if (filter.reporterId) conditions.push(eq(items.reporterId, filter.reporterId));
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
     const offset = (filter.page - 1) * filter.limit;
@@ -121,6 +146,83 @@ export class DrizzleItemRepository implements ItemRepository {
       total: Number(countRows[0]?.count ?? 0),
     };
   }
+
+  async updateIntakeResult(id: string, data: UpdateIntakeInput): Promise<ItemRecord> {
+    const [updated] = await this.db
+      .update(items)
+      .set({
+        status: data.status,
+        ...(data.title !== undefined ? { title: data.title } : {}),
+        ...(data.category !== undefined ? { category: data.category } : {}),
+        ...(data.color !== undefined ? { color: data.color } : {}),
+        ...(data.brand !== undefined ? { brand: data.brand } : {}),
+        ...(data.distinguishingFeatures !== undefined
+          ? { distinguishingFeatures: data.distinguishingFeatures }
+          : {}),
+        ...(data.condition !== undefined ? { condition: data.condition } : {}),
+        ...(data.hiddenDetails !== undefined ? { hiddenDetails: data.hiddenDetails } : {}),
+        ...(data.isSensitive !== undefined ? { isSensitive: data.isSensitive } : {}),
+        ...(data.sensitiveReason !== undefined ? { sensitiveReason: data.sensitiveReason } : {}),
+        needsReview: data.needsReview,
+        ...(data.embedding !== undefined ? { embedding: data.embedding } : {}),
+      })
+      .where(eq(items.id, id))
+      .returning();
+
+    if (!updated) throw new Error(`Item ${id} not found`);
+    return updated;
+  }
+
+  async updateStatus(id: string, status: ItemStatus): Promise<ItemRecord> {
+    const [updated] = await this.db
+      .update(items)
+      .set({ status })
+      .where(eq(items.id, id))
+      .returning();
+    if (!updated) throw new Error(`Item ${id} not found`);
+    return updated;
+  }
+
+  async findMatchCandidates(source: ItemRecord, limit = 5): Promise<ItemRecord[]> {
+    const oppositeType: ItemType = source.type === "lost" ? "found" : "lost";
+    const timeCondition =
+      source.type === "lost"
+        ? sql`${items.eventTime} >= ${source.eventTime}`
+        : sql`${items.eventTime} <= ${source.eventTime}`;
+
+    const categoryCondition = source.category
+      ? sql`(${items.category} = ${source.category} OR ${items.category} IS NULL OR ${items.category} = 'other')`
+      : sql`TRUE`;
+
+    const hasEmbedding = Boolean(source.embedding && source.embedding.length > 0);
+    const vecLiteral = hasEmbedding ? `[${source.embedding!.join(",")}]` : null;
+
+    const distanceExpr =
+      source.latitude !== null && source.longitude !== null
+        ? sql`CASE WHEN ${items.latitude} IS NOT NULL AND ${items.longitude} IS NOT NULL THEN SQRT(POWER(${items.latitude} - ${source.latitude}, 2) + POWER(${items.longitude} - ${source.longitude}, 2)) ELSE 999 END`
+        : sql`0`;
+
+    const similarityExpr = vecLiteral
+      ? sql`CASE WHEN ${items.embedding} IS NOT NULL THEN (${items.embedding} <=> ${vecLiteral}::vector) ELSE 1.0 END`
+      : sql`0`;
+
+    const rows = await this.db
+      .select()
+      .from(items)
+      .where(
+        and(
+          eq(items.type, oppositeType),
+          ne(items.status, "returned"),
+          ne(items.status, "analysing"),
+          timeCondition,
+          categoryCondition
+        )
+      )
+      .orderBy(sql`${similarityExpr} ASC, ${distanceExpr} ASC, ${items.createdAt} DESC`)
+      .limit(limit);
+
+    return rows;
+  }
 }
 
 export class InMemoryItemRepository implements ItemRepository {
@@ -130,7 +232,7 @@ export class InMemoryItemRepository implements ItemRepository {
     const record: ItemRecord = {
       id: crypto.randomUUID(),
       type: input.type,
-      status: "reported",
+      status: input.status ?? "analysing",
       reporterId: input.reporterId,
       title: input.title,
       description: input.description,
@@ -142,11 +244,14 @@ export class InMemoryItemRepository implements ItemRepository {
       condition: null,
       hiddenDetails: null,
       isSensitive: false,
+      sensitiveReason: null,
+      needsReview: false,
       locationText: input.locationText,
       latitude: input.latitude,
       longitude: input.longitude,
       eventTime: input.eventTime,
       custodyLocation: input.custodyLocation,
+      embedding: null,
       createdAt: new Date(),
     };
     this.store.set(record.id, record);
@@ -161,6 +266,7 @@ export class InMemoryItemRepository implements ItemRepository {
     const filtered = Array.from(this.store.values())
       .filter((item) => !filter.type || item.type === filter.type)
       .filter((item) => !filter.status || item.status === filter.status)
+      .filter((item) => !filter.reporterId || item.reporterId === filter.reporterId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
     const offset = (filter.page - 1) * filter.limit;
@@ -168,6 +274,56 @@ export class InMemoryItemRepository implements ItemRepository {
       items: filtered.slice(offset, offset + filter.limit),
       total: filtered.length,
     };
+  }
+
+  async updateIntakeResult(id: string, data: UpdateIntakeInput): Promise<ItemRecord> {
+    const existing = this.store.get(id);
+    if (!existing) throw new Error(`Item ${id} not found`);
+    const updated: ItemRecord = {
+      ...existing,
+      status: data.status,
+      title: data.title ?? existing.title,
+      category: data.category ?? existing.category,
+      color: data.color ?? existing.color,
+      brand: data.brand !== undefined ? data.brand : existing.brand,
+      distinguishingFeatures: data.distinguishingFeatures ?? existing.distinguishingFeatures,
+      condition: data.condition ?? existing.condition,
+      hiddenDetails: data.hiddenDetails !== undefined ? data.hiddenDetails : existing.hiddenDetails,
+      isSensitive: data.isSensitive ?? existing.isSensitive,
+      sensitiveReason:
+        data.sensitiveReason !== undefined ? data.sensitiveReason : existing.sensitiveReason,
+      needsReview: data.needsReview,
+      embedding: data.embedding !== undefined ? data.embedding : existing.embedding,
+    };
+    this.store.set(id, updated);
+    return updated;
+  }
+
+  async updateStatus(id: string, status: ItemStatus): Promise<ItemRecord> {
+    const existing = this.store.get(id);
+    if (!existing) throw new Error(`Item ${id} not found`);
+    existing.status = status;
+    return existing;
+  }
+
+  async findMatchCandidates(source: ItemRecord, limit = 5): Promise<ItemRecord[]> {
+    const oppositeType: ItemType = source.type === "lost" ? "found" : "lost";
+    return Array.from(this.store.values())
+      .filter((item) => item.type === oppositeType)
+      .filter((item) => item.status !== "returned" && item.status !== "analysing")
+      .filter((item) =>
+        source.type === "lost"
+          ? item.eventTime.getTime() >= source.eventTime.getTime()
+          : item.eventTime.getTime() <= source.eventTime.getTime()
+      )
+      .filter(
+        (item) =>
+          !source.category ||
+          !item.category ||
+          item.category === source.category ||
+          item.category === "other"
+      )
+      .slice(0, limit);
   }
 
   async markSensitiveForTest(id: string, hiddenDetails: Record<string, string>): Promise<void> {
@@ -202,6 +358,7 @@ export async function toPublicItem(
     distinguishingFeatures: record.distinguishingFeatures,
     condition: record.condition,
     isSensitive: record.isSensitive,
+    needsReview: record.needsReview,
     photoUrl,
     locationText: record.locationText,
     latitude: record.latitude,
@@ -230,6 +387,7 @@ export async function toPrivateItem(
     distinguishingFeatures: record.distinguishingFeatures,
     condition: record.condition,
     isSensitive: record.isSensitive,
+    needsReview: record.needsReview,
     photoUrl,
     locationText: record.locationText,
     latitude: record.latitude,
@@ -237,6 +395,7 @@ export async function toPrivateItem(
     eventTime: record.eventTime.toISOString(),
     custodyLocation: record.custodyLocation,
     hiddenDetails: record.hiddenDetails,
+    sensitiveReason: record.sensitiveReason,
     createdAt: record.createdAt.toISOString(),
   });
 }

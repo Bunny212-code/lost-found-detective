@@ -20,6 +20,7 @@ import {
 export const userRoleEnum = pgEnum("user_role", ["owner", "finder", "staff"]);
 export const itemTypeEnum = pgEnum("item_type", ["lost", "found"]);
 export const itemStatusEnum = pgEnum("item_status", [
+  "analysing",
   "reported",
   "matched",
   "verifying",
@@ -70,6 +71,8 @@ export const items = pgTable(
     condition: text("condition"),
     hiddenDetails: jsonb("hidden_details").$type<Record<string, string>>(),
     isSensitive: boolean("is_sensitive").default(false).notNull(),
+    sensitiveReason: text("sensitive_reason"),
+    needsReview: boolean("needs_review").default(false).notNull(),
     locationText: text("location_text").notNull(),
     latitude: doublePrecision("latitude"),
     longitude: doublePrecision("longitude"),
@@ -165,3 +168,9 @@ export const jobs = pgTable(
   },
   (table) => [index("jobs_status_run_at_idx").on(table.status, table.runAt)]
 );
+
+export const imageAnalysisCache = pgTable("image_analysis_cache", {
+  sha256: text("sha256").primaryKey(),
+  publicAnalysis: jsonb("public_analysis").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

@@ -28,9 +28,9 @@ const EnvSchema = z
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
     GEMINI_EMBED_MODEL: z.string().min(1).default("gemini-embedding-001"),
-    MATCH_THRESHOLD_HIGH: z.coerce.number().min(0).max(1).default(0.82),
-    MATCH_THRESHOLD_MEDIUM: z.coerce.number().min(0).max(1).default(0.65),
-    MATCH_THRESHOLD_LOW: z.coerce.number().min(0).max(1).default(0.45),
+    MATCH_THRESHOLD_HIGH: z.coerce.number().min(0).max(100).default(75),
+    MATCH_THRESHOLD_MEDIUM: z.coerce.number().min(0).max(100).default(60),
+    MATCH_THRESHOLD_LOW: z.coerce.number().min(0).max(100).default(40),
     MAX_VERIFICATION_ATTEMPTS: z.coerce.number().int().positive().default(3),
   })
   .superRefine((val, ctx) => {

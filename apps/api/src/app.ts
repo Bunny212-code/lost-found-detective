@@ -24,6 +24,7 @@ export interface AppDeps {
   userRepo?: UserRepository;
   itemRepo?: ItemRepository;
   storage?: StorageService;
+  onItemCreated?: (itemId: string) => void;
 }
 
 export function createApp(env: AppEnv, deps: AppDeps) {
@@ -62,7 +63,10 @@ export function createApp(env: AppEnv, deps: AppDeps) {
     res.json({ ok: true });
   });
   apiRouter.use("/auth", createAuthRouter({ userRepo, env }));
-  apiRouter.use("/items", createItemsRouter({ itemRepo, storage, env }));
+  apiRouter.use(
+    "/items",
+    createItemsRouter({ itemRepo, storage, env, onItemCreated: deps.onItemCreated })
+  );
 
   // Unknown routes under /api return JSON 404, never HTML
   apiRouter.use((_req, res) => {

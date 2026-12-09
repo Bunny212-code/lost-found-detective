@@ -42,10 +42,8 @@ services:
       - key: GEMINI_EMBED_MODEL
         value: gemini-embedding-001
       - key: MATCH_THRESHOLD_HIGH
-        value: "0.82"
-      - key: MATCH_THRESHOLD_MEDIUM
-        value: "0.65"
+        value: "75"
       - key: MATCH_THRESHOLD_LOW
-        value: "0.45"
+        value: "40"
       - key: MAX_VERIFICATION_ATTEMPTS
         value: "3"
