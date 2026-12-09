@@ -9,14 +9,20 @@ export const ItemStatusSchema = z.enum([
   "verifying",
   "verified",
   "returned",
-  "locked",
 ]);
 export type ItemStatus = z.infer<typeof ItemStatusSchema>;
 
 export const ConfidenceTierSchema = z.enum(["high", "medium", "low"]);
 export type ConfidenceTier = z.infer<typeof ConfidenceTierSchema>;
 
-export const MatchStatusSchema = z.enum(["pending", "verifying", "verified", "rejected", "locked"]);
+export const MatchStatusSchema = z.enum([
+  "proposed",
+  "review",
+  "verifying",
+  "verified",
+  "rejected",
+  "returned",
+]);
 export type MatchStatus = z.infer<typeof MatchStatusSchema>;
 
 export const VerificationStatusSchema = z.enum(["pending", "passed", "failed", "locked"]);
@@ -35,10 +41,9 @@ export type NotificationType = z.infer<typeof NotificationTypeSchema>;
 export const ALLOWED_ITEM_TRANSITIONS: Record<ItemStatus, readonly ItemStatus[]> = {
   reported: ["matched"],
   matched: ["verifying"],
-  verifying: ["verified", "verifying", "locked"],
+  verifying: ["verified", "verifying"],
   verified: ["returned"],
   returned: [],
-  locked: ["verified", "reported"],
 };
 
 export function isAllowedTransition(from: ItemStatus, to: ItemStatus): boolean {

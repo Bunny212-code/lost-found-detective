@@ -1,13 +1,16 @@
 import { z } from "zod";
 
-export const UserRoleSchema = z.enum(["user", "staff"]);
+export const UserRoleSchema = z.enum(["owner", "finder", "staff"]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const PublicRegisterRoleSchema = z.enum(["owner", "finder"]);
+export type PublicRegisterRole = z.infer<typeof PublicRegisterRoleSchema>;
 
 export const RegisterRequestSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   name: z.string().min(1).max(120),
-  phone: z.string().min(6).max(30).optional(),
+  role: PublicRegisterRoleSchema.default("owner"),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
@@ -25,8 +28,13 @@ export const PublicUserSchema = z.object({
 });
 export type PublicUser = z.infer<typeof PublicUserSchema>;
 
+export const AuthUserSchema = PublicUserSchema.extend({
+  email: z.string().email(),
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
 export const AuthResponseSchema = z.object({
   token: z.string(),
-  user: PublicUserSchema,
+  user: AuthUserSchema,
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
