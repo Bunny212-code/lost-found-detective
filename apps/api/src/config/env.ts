@@ -4,10 +4,12 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  APP_VERSION: z.string().default("0.1.0"),
   DATABASE_URL: z
     .string()
     .min(1)
     .default("postgresql://postgres:postgres@localhost:5432/lost_and_found"),
+  DB_DRIVER: z.enum(["pg", "neon"]).optional(),
   JWT_SECRET: z.string().min(16).default("dev-only-secret-change-in-production"),
   JWT_EXPIRES_IN: z.string().default("7d"),
   GEMINI_API_KEY: z.string().optional(),

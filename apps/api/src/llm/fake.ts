@@ -1,4 +1,5 @@
-import type { GenerateJsonRequest, LLMClient } from "./types.js";
+import { EMBEDDING_DIMENSIONS } from "@lost-found/shared";
+import type { GenerateJsonRequest, LLMClient } from "./client.js";
 
 export type FakeJsonHandler = (request: GenerateJsonRequest<unknown>) => unknown;
 
@@ -6,7 +7,7 @@ export class FakeLLMClient implements LLMClient {
   private readonly handlers: FakeJsonHandler[] = [];
   private readonly defaultVectorSize: number;
 
-  constructor(defaultVectorSize = 768) {
+  constructor(defaultVectorSize = EMBEDDING_DIMENSIONS) {
     this.defaultVectorSize = defaultVectorSize;
   }
 

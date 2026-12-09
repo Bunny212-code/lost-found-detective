@@ -1,2 +1,3 @@
-// Phase 0 placeholder: Drizzle schema and DB connection will be added in Phase 1.
-export {};
+export * from "./schema.js";
+export * from "./client.js";
+export * from "./migrate.js";

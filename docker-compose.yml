@@ -17,5 +17,23 @@ services:
       timeout: 5s
       retries: 5
 
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lost_and_found_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_DRIVER: pg
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/lost_and_found
+      JWT_SECRET: local-docker-dev-secret-change-me
+    ports:
+      - "3000:3000"
+
 volumes:
   postgres_data:

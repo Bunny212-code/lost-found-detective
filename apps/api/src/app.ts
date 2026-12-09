@@ -7,11 +7,18 @@ import helmet from "helmet";
 import pino from "pino";
 import { pinoHttp } from "pino-http";
 import type { AppEnv } from "./config/env.js";
-import { healthRouter } from "./routes/health.js";
+import { createHealthRouter } from "./routes/health.js";
 
-export function createApp(env: AppEnv) {
+export interface AppDeps {
+  checkDbHealth: () => Promise<boolean>;
+}
+
+export function createApp(env: AppEnv, deps: AppDeps) {
   const app = express();
-  const logger = pino({ level: env.LOG_LEVEL });
+  const logger = pino({
+    level: env.LOG_LEVEL,
+    redact: ["req.headers.authorization", "req.headers.cookie"],
+  });
 
   app.use(helmet());
   app.use(express.json({ limit: "2mb" }));
@@ -21,23 +28,33 @@ export function createApp(env: AppEnv) {
   }
 
   app.use(
-    "/api",
     rateLimit({
       windowMs: 15 * 60 * 1000,
-      max: 200,
+      max: 300,
       standardHeaders: true,
       legacyHeaders: false,
     })
   );
 
-  app.use("/api", healthRouter);
+  // Root health check
+  app.use(createHealthRouter({ checkDbHealth: deps.checkDbHealth, version: env.APP_VERSION }));
 
-  // Serve built React app in production (single service, single URL)
+  // API namespace
+  const apiRouter = express.Router();
+  apiRouter.get("/ping", (_req, res) => {
+    res.json({ ok: true });
+  });
+  app.use("/api", apiRouter);
+
+  // Serve built React app in production with SPA fallback for non-API routes
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const webDistDir = path.resolve(__dirname, "../../web/dist");
   if (env.NODE_ENV === "production" && fs.existsSync(webDistDir)) {
     app.use(express.static(webDistDir));
-    app.get("/{*splat}", (_req, res) => {
+    app.get("/{*splat}", (req, res, next) => {
+      if (req.path.startsWith("/api") || req.path === "/health") {
+        return next();
+      }
       res.sendFile(path.join(webDistDir, "index.html"));
     });
   }

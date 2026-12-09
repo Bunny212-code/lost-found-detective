@@ -6,15 +6,28 @@ import { createApp } from "../src/app.js";
 import { loadEnv } from "../src/config/env.js";
 import { FakeLLMClient, withRetryBackoff } from "../src/llm/index.js";
 
-describe("api smoke test", () => {
-  it("GET /api/health returns ok", async () => {
-    const env = loadEnv({ NODE_ENV: "test", LOG_LEVEL: "silent" });
-    const app = createApp(env);
+describe("api smoke & health tests", () => {
+  it("GET /health returns 200 and db: ok when DB check succeeds", async () => {
+    const env = loadEnv({ NODE_ENV: "test", LOG_LEVEL: "silent", APP_VERSION: "0.1.0" });
+    const app = createApp(env, { checkDbHealth: async () => true });
 
-    const res = await request(app).get("/api/health").expect(200);
+    const res = await request(app).get("/health").expect(200);
     const parsed = HealthResponseSchema.parse(res.body);
     expect(parsed.status).toBe("ok");
-    expect(parsed.service).toBe("lost-and-found-api");
+    expect(parsed.db).toBe("ok");
+    expect(parsed.version).toBe("0.1.0");
+    expect(parsed.uptime).toBeGreaterThanOrEqual(0);
+  });
+
+  it("GET /health returns 503 and db: down when DB check fails", async () => {
+    const env = loadEnv({ NODE_ENV: "test", LOG_LEVEL: "silent", APP_VERSION: "0.1.0" });
+    const app = createApp(env, { checkDbHealth: async () => false });
+
+    const res = await request(app).get("/health").expect(503);
+    const parsed = HealthResponseSchema.parse(res.body);
+    expect(parsed.status).toBe("degraded");
+    expect(parsed.db).toBe("down");
+    expect(parsed.version).toBe("0.1.0");
   });
 
   it("FakeLLMClient validates JSON with Zod and returns embeddings", async () => {

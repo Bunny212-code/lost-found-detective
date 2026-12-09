@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
+import type { GenerateJsonRequest, LLMClient } from "./client.js";
 import { withRetryBackoff } from "./retry.js";
-import type { GenerateJsonRequest, LLMClient } from "./types.js";
 
 export interface GeminiClientConfig {
   apiKey: string;
@@ -60,7 +60,6 @@ export class GeminiLLMClient implements LLMClient {
     try {
       return await attemptGeneration();
     } catch {
-      // Retry once on invalid JSON or Zod validation failure per AGENTS.md
       return await attemptGeneration(
         "Your previous response failed JSON/schema validation. Return strictly valid JSON matching the required schema."
       );

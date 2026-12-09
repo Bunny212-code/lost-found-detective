@@ -46,8 +46,9 @@ export function isAllowedTransition(from: ItemStatus, to: ItemStatus): boolean {
 }
 
 export const HealthResponseSchema = z.object({
-  status: z.literal("ok"),
-  service: z.string(),
-  timestamp: z.string(),
+  status: z.enum(["ok", "degraded"]),
+  uptime: z.number().nonnegative(),
+  db: z.enum(["ok", "down"]),
+  version: z.string(),
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
