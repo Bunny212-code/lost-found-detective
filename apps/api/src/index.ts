@@ -1,4 +1,4 @@
-import { runIntakeAgent } from "./agents/index.js";
+import { runIntakeAgent, runMatchingAgent } from "./agents/index.js";
 import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createDbConnection, runMigrations } from "./db/index.js";
@@ -8,6 +8,8 @@ import {
   DrizzleAgentLogRepository,
   DrizzleImageCacheRepository,
   DrizzleItemRepository,
+  DrizzleMatchRepository,
+  DrizzleNotificationRepository,
   DrizzleUserRepository,
   seedStaffAccount,
 } from "./services/index.js";
@@ -22,6 +24,8 @@ if (env.NODE_ENV === "production") {
 
 const userRepo = new DrizzleUserRepository(dbConn.db);
 const itemRepo = new DrizzleItemRepository(dbConn.db);
+const matchRepo = new DrizzleMatchRepository(dbConn.db);
+const notifications = new DrizzleNotificationRepository(dbConn.db);
 const agentLogs = new DrizzleAgentLogRepository(dbConn.db);
 const imageCache = new DrizzleImageCacheRepository(dbConn.db);
 const storage = createStorageService(env);
@@ -37,15 +41,25 @@ const llm: LLMClient = env.GEMINI_API_KEY
 await seedStaffAccount(userRepo, env);
 
 const triggerBackgroundPipeline = (itemId: string): void => {
-  void runIntakeAgent(itemId, {
-    llm,
-    itemRepo,
-    storage,
-    imageCache,
-    agentLogs,
-  }).catch((err) => {
+  void (async () => {
+    await runIntakeAgent(itemId, {
+      llm,
+      itemRepo,
+      storage,
+      imageCache,
+      agentLogs,
+    });
+    await runMatchingAgent(itemId, {
+      llm,
+      itemRepo,
+      matchRepo,
+      notifications,
+      agentLogs,
+      env,
+    });
+  })().catch((err) => {
     console.error(
-      `Background intake failed for item ${itemId}:`,
+      `Background pipeline failed for item ${itemId}:`,
       err instanceof Error ? err.message : err
     );
   });
