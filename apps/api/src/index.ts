@@ -6,7 +6,8 @@ const env = loadEnv();
 const dbConn = createDbConnection(env);
 
 if (env.NODE_ENV === "production") {
-  await runMigrations(dbConn);
+  const applied = await runMigrations(dbConn);
+  console.log(`Migrations applied: ${applied}`);
 }
 
 const app = createApp(env, {
