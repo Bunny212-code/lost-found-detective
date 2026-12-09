@@ -34,9 +34,18 @@ npm run db:migrate
 2. Connect the GitHub repository (`Bunny212-code/lost-found-detective`) on branch `main`.
 3. Render reads `render.yaml`, builds from `Dockerfile`, and configures `/health` as the health check path.
 4. Set the secret environment variables in the Render dashboard:
-   - `DATABASE_URL`: your Neon Postgres connection string
+   - `DATABASE_URL`: your Neon Postgres connection string (`sslmode=verify-full`)
    - `JWT_SECRET`: a long random secret (at least 16 characters)
    - `GEMINI_API_KEY`: your Google AI Studio / Gemini API key
+   - `STAFF_EMAIL`: initial staff moderator email
+   - `STAFF_PASSWORD`: initial staff moderator password (8+ chars)
+   - `STORAGE_DRIVER`: `neon` (or `local` for ephemeral disk testing)
+   - When `STORAGE_DRIVER=neon`, also set:
+     - `AWS_ENDPOINT_URL_S3`: Neon Storage S3 endpoint (`https://<project-prefix>.storage.<region>.aws.neon.tech`)
+     - `AWS_REGION`: AWS region for your Neon project (e.g. `us-east-2`)
+     - `AWS_ACCESS_KEY_ID`: Neon Storage `token_id`
+     - `AWS_SECRET_ACCESS_KEY`: Neon Storage `s3_secret_access_key` (`nsk_live_...`)
+     - `NEON_STORAGE_BUCKET`: private bucket name created in Neon Storage
 5. Confirm non-secret defaults from `render.yaml`:
    - `NODE_ENV=production`
    - `DB_DRIVER=neon`

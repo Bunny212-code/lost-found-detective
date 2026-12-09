@@ -11,6 +11,8 @@
     "db:migrate": "tsx src/db/migrate.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@aws-sdk/s3-request-presigner": "^3.1187.0",
     "@google/genai": "^0.14.0",
     "@lost-found/shared": "*",
     "@neondatabase/serverless": "^0.10.4",
