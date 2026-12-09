@@ -38,9 +38,9 @@ services:
       - key: NEON_STORAGE_BUCKET
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.8-flash
       - key: GEMINI_EMBED_MODEL
-        value: text-embedding-004
+        value: gemini-embedding-001
       - key: MATCH_THRESHOLD_HIGH
         value: "0.82"
       - key: MATCH_THRESHOLD_MEDIUM
