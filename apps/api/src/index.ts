@@ -11,6 +11,7 @@ import {
   DrizzleMatchRepository,
   DrizzleNotificationRepository,
   DrizzleUserRepository,
+  DrizzleVerificationRepository,
   seedStaffAccount,
 } from "./services/index.js";
 
@@ -25,6 +26,7 @@ if (env.NODE_ENV === "production") {
 const userRepo = new DrizzleUserRepository(dbConn.db);
 const itemRepo = new DrizzleItemRepository(dbConn.db);
 const matchRepo = new DrizzleMatchRepository(dbConn.db);
+const verificationRepo = new DrizzleVerificationRepository(dbConn.db);
 const notifications = new DrizzleNotificationRepository(dbConn.db);
 const agentLogs = new DrizzleAgentLogRepository(dbConn.db);
 const imageCache = new DrizzleImageCacheRepository(dbConn.db);
@@ -69,7 +71,12 @@ const app = createApp(env, {
   checkDbHealth: dbConn.checkHealth,
   userRepo,
   itemRepo,
+  matchRepo,
+  verificationRepo,
+  notifications,
+  agentLogs,
   storage,
+  llm,
   onItemCreated: triggerBackgroundPipeline,
 });
 
