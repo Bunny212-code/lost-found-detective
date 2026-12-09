@@ -17,7 +17,7 @@
     "@lost-found/shared": "*",
     "@neondatabase/serverless": "^0.10.4",
     "bcrypt": "^5.1.1",
-    "drizzle-orm": "^0.41.0",
+    "drizzle-orm": "^0.45.4",
     "express": "^5.1.0",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.1.0",
@@ -35,7 +35,7 @@
     "@types/multer": "^2.3.0",
     "@types/pg": "^8.11.11",
     "@types/supertest": "^6.0.3",
-    "drizzle-kit": "^0.30.6",
+    "drizzle-kit": "^0.31.11",
     "supertest": "^7.1.0",
     "tsx": "^4.19.3"
   }
