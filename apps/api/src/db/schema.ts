@@ -34,12 +34,7 @@ export const matchStatusEnum = pgEnum("match_status", [
   "rejected",
   "returned",
 ]);
-export const jobStatusEnum = pgEnum("job_status", [
-  "queued",
-  "processing",
-  "completed",
-  "failed",
-]);
+export const jobStatusEnum = pgEnum("job_status", ["queued", "processing", "completed", "failed"]);
 
 export const schemaInfo = pgTable("schema_info", {
   id: serial("id").primaryKey(),
@@ -129,7 +124,9 @@ export const verifications = pgTable(
     passed: boolean("passed").default(false).notNull(),
     locked: boolean("locked").default(false).notNull(),
   },
-  (table) => [check("verifications_attempts_max", sql`${table.attempts} >= 0 AND ${table.attempts} <= 3`)]
+  (table) => [
+    check("verifications_attempts_max", sql`${table.attempts} >= 0 AND ${table.attempts} <= 3`),
+  ]
 );
 
 export const notifications = pgTable("notifications", {

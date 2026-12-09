@@ -10,6 +10,7 @@ import {
   verifications,
   type DatabaseConnection,
 } from "../src/db/index.js";
+import { DrizzleUserRepository, seedStaffAccount } from "../src/services/authService.js";
 
 const shouldRunDbTests = process.env["RUN_DB_TESTS"] === "1";
 
@@ -129,5 +130,24 @@ describe.skipIf(!shouldRunDbTests)("Postgres DB constraints (integration)", () =
     // Cleanup test rows
     await conn.db.delete(users).where(eq(users.id, owner!.id));
     await conn.db.delete(users).where(eq(users.id, finder!.id));
+  });
+
+  it("seeds staff account idempotently in Postgres", async () => {
+    const email = `staff-ci-${Date.now()}@example.com`;
+    const userRepo = new DrizzleUserRepository(conn.db);
+    await seedStaffAccount(userRepo, {
+      STAFF_EMAIL: email,
+      STAFF_PASSWORD: "StaffCiPassword123!",
+    });
+    await seedStaffAccount(userRepo, {
+      STAFF_EMAIL: email,
+      STAFF_PASSWORD: "StaffCiPassword123!",
+    });
+
+    const rows = await conn.db.select().from(users).where(eq(users.email, email));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.role).toBe("staff");
+
+    await conn.db.delete(users).where(eq(users.email, email));
   });
 });

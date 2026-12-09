@@ -256,12 +256,8 @@
           "name": "items_reporter_id_users_id_fk",
           "tableFrom": "items",
           "tableTo": "users",
-          "columnsFrom": [
-            "reporter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reporter_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -439,12 +435,8 @@
           "name": "matches_lost_item_id_items_id_fk",
           "tableFrom": "matches",
           "tableTo": "items",
-          "columnsFrom": [
-            "lost_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lost_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -452,12 +444,8 @@
           "name": "matches_found_item_id_items_id_fk",
           "tableFrom": "matches",
           "tableTo": "items",
-          "columnsFrom": [
-            "found_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["found_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -467,10 +455,7 @@
         "matches_lost_found_unique": {
           "name": "matches_lost_found_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "lost_item_id",
-            "found_item_id"
-          ]
+          "columns": ["lost_item_id", "found_item_id"]
         }
       },
       "policies": {},
@@ -538,12 +523,8 @@
           "name": "notifications_recipient_user_id_users_id_fk",
           "tableFrom": "notifications",
           "tableTo": "users",
-          "columnsFrom": [
-            "recipient_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recipient_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -551,12 +532,8 @@
           "name": "notifications_match_id_matches_id_fk",
           "tableFrom": "notifications",
           "tableTo": "matches",
-          "columnsFrom": [
-            "match_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -650,9 +627,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -728,12 +703,8 @@
           "name": "verifications_match_id_matches_id_fk",
           "tableFrom": "verifications",
           "tableTo": "matches",
-          "columnsFrom": [
-            "match_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -754,52 +725,27 @@
     "public.item_status": {
       "name": "item_status",
       "schema": "public",
-      "values": [
-        "reported",
-        "matched",
-        "verifying",
-        "verified",
-        "returned"
-      ]
+      "values": ["reported", "matched", "verifying", "verified", "returned"]
     },
     "public.item_type": {
       "name": "item_type",
       "schema": "public",
-      "values": [
-        "lost",
-        "found"
-      ]
+      "values": ["lost", "found"]
     },
     "public.job_status": {
       "name": "job_status",
       "schema": "public",
-      "values": [
-        "queued",
-        "processing",
-        "completed",
-        "failed"
-      ]
+      "values": ["queued", "processing", "completed", "failed"]
     },
     "public.match_status": {
       "name": "match_status",
       "schema": "public",
-      "values": [
-        "proposed",
-        "review",
-        "verifying",
-        "verified",
-        "rejected",
-        "returned"
-      ]
+      "values": ["proposed", "review", "verifying", "verified", "rejected", "returned"]
     },
     "public.user_role": {
       "name": "user_role",
       "schema": "public",
-      "values": [
-        "owner",
-        "finder",
-        "staff"
-      ]
+      "values": ["owner", "finder", "staff"]
     }
   },
   "schemas": {},
