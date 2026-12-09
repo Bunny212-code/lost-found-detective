@@ -1,21 +1,59 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { fetchHealth } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.js";
 
 export function HomePage() {
+  const { auth } = useAuth();
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["health"],
     queryFn: fetchHealth,
     refetchInterval: 30_000,
   });
 
+  const lostHref = auth?.user.role === "owner" ? "/report/lost" : "/register?role=owner";
+  const foundHref = auth?.user.role === "finder" ? "/report/found" : "/register?role=finder";
+
   return (
-    <section className="space-y-6">
+    <section className="space-y-8">
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">AI-Powered Lost &amp; Found Platform</h1>
         <p className="max-w-2xl text-slate-300">
           Multimodal matching, hidden-attribute ownership verification, and coordinated recovery
           through specialized agents.
         </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link
+          to={lostHref}
+          className="flex flex-col justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 transition hover:bg-amber-500/20"
+        >
+          <div>
+            <h2 className="text-xl font-bold text-amber-300">I lost something</h2>
+            <p className="mt-1 text-sm text-slate-300">
+              Submit a lost item report and let our AI detective search for matches.
+            </p>
+          </div>
+          <span className="mt-4 text-xs font-semibold uppercase tracking-wider text-amber-400">
+            Report Lost Item →
+          </span>
+        </Link>
+
+        <Link
+          to={foundHref}
+          className="flex flex-col justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-6 transition hover:bg-emerald-500/20"
+        >
+          <div>
+            <h2 className="text-xl font-bold text-emerald-300">I found something</h2>
+            <p className="mt-1 text-sm text-slate-300">
+              Upload a photo and location so the rightful owner can verify and reclaim it.
+            </p>
+          </div>
+          <span className="mt-4 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            Report Found Item →
+          </span>
+        </Link>
       </div>
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6">

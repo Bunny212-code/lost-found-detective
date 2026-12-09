@@ -8,9 +8,9 @@ describe("web smoke & health status test", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders landing heading and displays /health API and DB status", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
+  it("renders landing heading, lost/found CTAs, and /health API and DB status", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      return new Response(
         JSON.stringify({
           status: "ok",
           uptime: 42,
@@ -18,12 +18,14 @@ describe("web smoke & health status test", () => {
           version: "0.1.0",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
-      )
-    );
+      );
+    });
 
     render(<App />);
 
     expect(screen.getByText(/AI-Powered Lost & Found Platform/i)).toBeInTheDocument();
+    expect(screen.getByText(/I lost something/i)).toBeInTheDocument();
+    expect(screen.getByText(/I found something/i)).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText("API Status")).toBeInTheDocument();
