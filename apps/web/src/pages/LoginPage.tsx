@@ -31,11 +31,18 @@ export function LoginPage() {
   return (
     <section className="mx-auto max-w-md space-y-6 rounded-xl border border-slate-800 bg-slate-900/70 p-6">
       <h1 className="text-2xl font-bold">Sign In</h1>
-      {error && <p className="rounded bg-rose-500/15 p-3 text-sm text-rose-300">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded bg-rose-500/15 p-3 text-sm text-rose-300">
+          {error}
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm text-slate-300">Email</label>
+          <label htmlFor="login-email" className="block text-sm text-slate-300">
+            Email
+          </label>
           <input
+            id="login-email"
             type="email"
             required
             value={email}
@@ -44,8 +51,11 @@ export function LoginPage() {
           />
         </div>
         <div>
-          <label className="block text-sm text-slate-300">Password</label>
+          <label htmlFor="login-password" className="block text-sm text-slate-300">
+            Password
+          </label>
           <input
+            id="login-password"
             type="password"
             required
             value={password}

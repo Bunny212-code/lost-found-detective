@@ -1,3 +1,5 @@
+import type { GenerateJsonRequest, LLMClient } from "./client.js";
+
 export interface RetryOptions {
   maxRetries?: number;
   baseDelayMs?: number;
@@ -44,5 +46,23 @@ export async function withRetryBackoff<T>(
       attempt += 1;
       await sleep(delay);
     }
+  }
+}
+
+/**
+ * Calls LLMClient.generateJson and retries once with corrective feedback on validation failure.
+ */
+export async function generateJsonWithFeedbackRetry<TOutput>(
+  llm: LLMClient,
+  request: GenerateJsonRequest<TOutput>,
+  feedback = "Your previous output failed JSON/schema validation. Return strictly valid JSON matching the required schema."
+): Promise<TOutput> {
+  try {
+    return await llm.generateJson<TOutput>(request);
+  } catch {
+    return await llm.generateJson<TOutput>({
+      ...request,
+      userPrompt: `${request.userPrompt}\n\n${feedback}`,
+    });
   }
 }

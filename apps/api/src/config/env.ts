@@ -59,6 +59,16 @@ const EnvSchema = z
         message: "Both STAFF_EMAIL and STAFF_PASSWORD must be provided together",
       });
     }
+    if (
+      val.NODE_ENV === "production" &&
+      val.JWT_SECRET === "dev-only-secret-change-in-production"
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["JWT_SECRET"],
+        message: "JWT_SECRET must be set to a secure secret in production",
+      });
+    }
   });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

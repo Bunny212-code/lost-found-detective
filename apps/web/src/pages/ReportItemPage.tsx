@@ -61,12 +61,19 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
         {type === "lost" ? "Report Lost Item" : "Report Found Item"}
       </h1>
 
-      {error && <p className="rounded bg-rose-500/15 p-3 text-sm text-rose-300">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded bg-rose-500/15 p-3 text-sm text-rose-300">
+          {error}
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm text-slate-300">Title</label>
+          <label htmlFor="report-title" className="block text-sm text-slate-300">
+            Title
+          </label>
           <input
+            id="report-title"
             type="text"
             required
             minLength={2}
@@ -78,8 +85,11 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
         </div>
 
         <div>
-          <label className="block text-sm text-slate-300">Description</label>
+          <label htmlFor="report-description" className="block text-sm text-slate-300">
+            Description
+          </label>
           <textarea
+            id="report-description"
             required
             minLength={5}
             rows={3}
@@ -91,8 +101,11 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm text-slate-300">Location</label>
+            <label htmlFor="report-location" className="block text-sm text-slate-300">
+              Location
+            </label>
             <input
+              id="report-location"
               type="text"
               required
               value={locationText}
@@ -102,8 +115,11 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
             />
           </div>
           <div>
-            <label className="block text-sm text-slate-300">Event Time</label>
+            <label htmlFor="report-time" className="block text-sm text-slate-300">
+              Event Time
+            </label>
             <input
+              id="report-time"
               type="datetime-local"
               required
               value={eventTime}
@@ -115,8 +131,11 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm text-slate-300">Latitude (optional)</label>
+            <label htmlFor="report-lat" className="block text-sm text-slate-300">
+              Latitude (optional)
+            </label>
             <input
+              id="report-lat"
               type="number"
               step="any"
               value={latitude}
@@ -125,8 +144,11 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
             />
           </div>
           <div>
-            <label className="block text-sm text-slate-300">Longitude (optional)</label>
+            <label htmlFor="report-lng" className="block text-sm text-slate-300">
+              Longitude (optional)
+            </label>
             <input
+              id="report-lng"
               type="number"
               step="any"
               value={longitude}
@@ -138,8 +160,11 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
 
         {type === "found" && (
           <div>
-            <label className="block text-sm text-slate-300">Custody Location (where held)</label>
+            <label htmlFor="report-custody" className="block text-sm text-slate-300">
+              Custody Location (where held)
+            </label>
             <input
+              id="report-custody"
               type="text"
               value={custodyLocation}
               onChange={(e) => setCustodyLocation(e.target.value)}
@@ -150,8 +175,11 @@ export function ReportItemPage({ type }: { type: "lost" | "found" }) {
         )}
 
         <div>
-          <label className="block text-sm text-slate-300">Photo (JPEG, PNG, WebP, max 5 MB)</label>
+          <label htmlFor="report-photo" className="block text-sm text-slate-300">
+            Photo (JPEG, PNG, WebP, max 5 MB)
+          </label>
           <input
+            id="report-photo"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={handleFileChange}

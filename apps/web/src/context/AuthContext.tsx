@@ -10,8 +10,16 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [auth, setAuthState] = useState<AuthResponse | null>(() => loadStoredAuth());
+export function AuthProvider({
+  children,
+  initialAuth,
+}: {
+  children: ReactNode;
+  initialAuth?: AuthResponse | null;
+}) {
+  const [auth, setAuthState] = useState<AuthResponse | null>(() =>
+    initialAuth !== undefined ? initialAuth : loadStoredAuth()
+  );
 
   const setAuth = (next: AuthResponse | null) => {
     saveStoredAuth(next);

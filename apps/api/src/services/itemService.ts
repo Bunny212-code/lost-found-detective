@@ -217,6 +217,8 @@ export class DrizzleItemRepository implements ItemRepository {
         and(
           eq(items.type, oppositeType),
           ne(items.status, "returned"),
+          ne(items.status, "verified"),
+          ne(items.status, "verifying"),
           ne(items.status, "analysing"),
           timeCondition,
           categoryCondition
@@ -314,7 +316,13 @@ export class InMemoryItemRepository implements ItemRepository {
     const oppositeType: ItemType = source.type === "lost" ? "found" : "lost";
     return Array.from(this.store.values())
       .filter((item) => item.type === oppositeType)
-      .filter((item) => item.status !== "returned" && item.status !== "analysing")
+      .filter(
+        (item) =>
+          item.status !== "returned" &&
+          item.status !== "verified" &&
+          item.status !== "verifying" &&
+          item.status !== "analysing"
+      )
       .filter((item) =>
         source.type === "lost"
           ? item.eventTime.getTime() >= source.eventTime.getTime()
@@ -343,10 +351,13 @@ export async function toPublicItem(
   record: ItemRecord,
   storage: StorageService
 ): Promise<PublicItem> {
+  const isUnverifiedFound =
+    record.type === "found" && record.status !== "verified" && record.status !== "returned";
+
   let photoUrl: string | null = null;
   if (record.isSensitive) {
     photoUrl = SENSITIVE_PHOTO_PLACEHOLDER;
-  } else if (record.photoRef) {
+  } else if (record.photoRef && !isUnverifiedFound) {
     photoUrl = await storage.getSignedUrl(record.photoRef);
   }
 

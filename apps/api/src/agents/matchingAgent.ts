@@ -1,6 +1,7 @@
 import { MatchingOutputSchema, type MatchingOutput } from "@lost-found/shared";
 import type { AppEnv } from "../config/env.js";
 import type { LLMClient } from "../llm/client.js";
+import { generateJsonWithFeedbackRetry } from "../llm/retry.js";
 import { buildMatchingUserPrompt, MATCHING_SYSTEM_PROMPT } from "../prompts/matching.js";
 import type { AgentLogRepository } from "../services/agentLogService.js";
 import type { ItemRepository } from "../services/itemService.js";
@@ -41,32 +42,22 @@ export async function runMatchingAgent(
 
   // Stage 2: ONE batched Gemini call
   const userPrompt = buildMatchingUserPrompt(source, candidates);
-  const callModel = async (extraFeedback?: string): Promise<MatchingOutput> => {
-    return deps.llm.generateJson<MatchingOutput>({
-      systemPrompt: MATCHING_SYSTEM_PROMPT,
-      userPrompt: extraFeedback ? `${userPrompt}\n\n${extraFeedback}` : userPrompt,
-      schema: MatchingOutputSchema,
-    });
-  };
-
   let output: MatchingOutput | null = null;
   try {
-    output = await callModel();
+    output = await generateJsonWithFeedbackRetry<MatchingOutput>(deps.llm, {
+      systemPrompt: MATCHING_SYSTEM_PROMPT,
+      userPrompt,
+      schema: MatchingOutputSchema,
+    });
   } catch {
-    try {
-      output = await callModel(
-        "Your previous response was invalid JSON. Return strictly valid JSON matching the schema."
-      );
-    } catch {
-      await deps.agentLogs.create({
-        agentName: "matching",
-        itemOrMatchId: source.id,
-        inputSummary: { type: source.type, candidateCount: candidates.length },
-        outputSummary: { error: "Model validation failed after retry" },
-        durationMs: Date.now() - start,
-      });
-      return { evaluated: candidates.length, proposed: 0, review: 0 };
-    }
+    await deps.agentLogs.create({
+      agentName: "matching",
+      itemOrMatchId: source.id,
+      inputSummary: { type: source.type, candidateCount: candidates.length },
+      outputSummary: { error: "Model validation failed after retry" },
+      durationMs: Date.now() - start,
+    });
+    return { evaluated: candidates.length, proposed: 0, review: 0 };
   }
 
   const candidateMap = new Map(candidates.map((c) => [c.id, c]));

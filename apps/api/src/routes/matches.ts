@@ -33,6 +33,25 @@ export interface MatchesRouterDeps {
 export function createMatchesRouter(deps: MatchesRouterDeps): Router {
   const router = Router();
 
+  async function loadMatchWithItems(rawId: string) {
+    const idParam = z.string().uuid().safeParse(rawId);
+    if (!idParam.success) {
+      return { ok: false as const, errorStatus: 400 as const, error: "Invalid match id" };
+    }
+    const match = await deps.matchRepo.findById(idParam.data);
+    if (!match) {
+      return { ok: false as const, errorStatus: 404 as const, error: "Match not found" };
+    }
+    const [lostItem, foundItem] = await Promise.all([
+      deps.itemRepo.findById(match.lostItemId),
+      deps.itemRepo.findById(match.foundItemId),
+    ]);
+    if (!lostItem || !foundItem) {
+      return { ok: false as const, errorStatus: 404 as const, error: "Associated items not found" };
+    }
+    return { ok: true as const, match, lostItem, foundItem };
+  }
+
   router.get("/", requireAuth(deps.env), async (req, res) => {
     const rawMatches =
       req.user!.role === "staff"
@@ -78,27 +97,12 @@ export function createMatchesRouter(deps: MatchesRouterDeps): Router {
   });
 
   router.get("/:id/questions", requireAuth(deps.env), async (req, res) => {
-    const idParam = z.string().uuid().safeParse(req.params.id);
-    if (!idParam.success) {
-      res.status(400).json({ error: "Invalid match id" });
+    const loaded = await loadMatchWithItems(String(req.params.id ?? ""));
+    if (!loaded.ok) {
+      res.status(loaded.errorStatus).json({ error: loaded.error });
       return;
     }
-
-    const match = await deps.matchRepo.findById(idParam.data);
-    if (!match) {
-      res.status(404).json({ error: "Match not found" });
-      return;
-    }
-
-    const [lostItem, foundItem] = await Promise.all([
-      deps.itemRepo.findById(match.lostItemId),
-      deps.itemRepo.findById(match.foundItemId),
-    ]);
-
-    if (!lostItem || !foundItem) {
-      res.status(404).json({ error: "Associated items not found" });
-      return;
-    }
+    const { match, lostItem, foundItem } = loaded;
 
     if (lostItem.reporterId !== req.user!.id) {
       res
@@ -117,10 +121,23 @@ export function createMatchesRouter(deps: MatchesRouterDeps): Router {
       }
 
       const start = Date.now();
-      const generated = await generateVerificationQuestions(deps.llm, lostItem, foundItem);
+      const generated = await generateVerificationQuestions(
+        deps.llm,
+        lostItem,
+        foundItem,
+        deps.agentLogs,
+        match.id
+      );
+      if (!generated.ok) {
+        res.status(502).json({
+          error: "Verification question generation failed. Please try again.",
+        });
+        return;
+      }
+
       verification = await deps.verificationRepo.create({
         matchId: match.id,
-        questions: generated.questions,
+        questions: generated.data.questions,
       });
 
       await deps.matchRepo.updateStatus(match.id, "verifying");
@@ -135,7 +152,7 @@ export function createMatchesRouter(deps: MatchesRouterDeps): Router {
         agentName: "verification",
         itemOrMatchId: match.id,
         inputSummary: { action: "generate_questions" },
-        outputSummary: { questionCount: generated.questions.length },
+        outputSummary: { questionCount: generated.data.questions.length },
         durationMs: Date.now() - start,
       });
     }
@@ -152,32 +169,18 @@ export function createMatchesRouter(deps: MatchesRouterDeps): Router {
   });
 
   router.post("/:id/verify", requireAuth(deps.env), async (req, res) => {
-    const idParam = z.string().uuid().safeParse(req.params.id);
-    if (!idParam.success) {
-      res.status(400).json({ error: "Invalid match id" });
-      return;
-    }
-
     const bodyParsed = SubmitVerificationRequestSchema.safeParse(req.body);
     if (!bodyParsed.success) {
       res.status(400).json({ error: "Validation failed", details: bodyParsed.error.flatten() });
       return;
     }
 
-    const match = await deps.matchRepo.findById(idParam.data);
-    if (!match) {
-      res.status(404).json({ error: "Match not found" });
+    const loaded = await loadMatchWithItems(String(req.params.id ?? ""));
+    if (!loaded.ok) {
+      res.status(loaded.errorStatus).json({ error: loaded.error });
       return;
     }
-
-    const [lostItem, foundItem] = await Promise.all([
-      deps.itemRepo.findById(match.lostItemId),
-      deps.itemRepo.findById(match.foundItemId),
-    ]);
-    if (!lostItem || !foundItem) {
-      res.status(404).json({ error: "Associated items not found" });
-      return;
-    }
+    const { match, lostItem, foundItem } = loaded;
 
     if (lostItem.reporterId !== req.user!.id) {
       res.status(403).json({ error: "Only the lost item's owner may submit verification answers" });
@@ -201,12 +204,21 @@ export function createMatchesRouter(deps: MatchesRouterDeps): Router {
     }
 
     const start = Date.now();
-    const evaluation = await evaluateVerificationAnswers(
+    const evalResult = await evaluateVerificationAnswers(
       deps.llm,
       verification.questions,
       bodyParsed.data.answers,
-      foundItem
+      foundItem,
+      deps.agentLogs,
+      match.id
     );
+    if (!evalResult.ok) {
+      res.status(502).json({
+        error: "Verification grading failed. Please try again.",
+      });
+      return;
+    }
+    const evaluation = evalResult.data;
 
     const nextAttempts = verification.attempts + 1;
     const shouldLock = !evaluation.passed && nextAttempts >= deps.env.MAX_VERIFICATION_ATTEMPTS;

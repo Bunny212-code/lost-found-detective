@@ -105,10 +105,11 @@ export function VerificationPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {challenge.questions.map((q, idx) => (
             <div key={q.id}>
-              <label className="block text-sm font-medium text-slate-200">
+              <label htmlFor={`q-${q.id}`} className="block text-sm font-medium text-slate-200">
                 {idx + 1}. {q.question}
               </label>
               <input
+                id={`q-${q.id}`}
                 type="text"
                 required
                 value={answers[q.id] ?? ""}

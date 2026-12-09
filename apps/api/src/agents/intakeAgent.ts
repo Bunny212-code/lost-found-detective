@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { EMBEDDING_DIMENSIONS, IntakeOutputSchema, type IntakeOutput } from "@lost-found/shared";
 import type { LLMClient } from "../llm/client.js";
+import { generateJsonWithFeedbackRetry } from "../llm/retry.js";
 import { buildIntakeUserPrompt, INTAKE_SYSTEM_PROMPT } from "../prompts/intake.js";
 import type { AgentLogRepository } from "../services/agentLogService.js";
 import type { CachedPublicAnalysis, ImageCacheRepository } from "../services/cacheService.js";
@@ -76,18 +77,15 @@ export async function runIntakeAgent(
   let hiddenDetailsList: string[] = [];
 
   // Cache stores ONLY public visual attributes by image SHA-256 (never hiddenDetails across users)
-  if (imageSha256 && item.type === "lost") {
-    const cached = await deps.imageCache.get(imageSha256);
-    if (cached) {
-      publicAnalysis = cached;
-      cachedHit = true;
-    }
-  } else if (imageSha256 && item.type === "found") {
-    const cached = await deps.imageCache.get(imageSha256);
-    if (cached) {
-      // Reuse public visual fields from cache; hiddenDetails is never shared across users
-      publicAnalysis = cached;
-      cachedHit = true;
+  if (imageSha256) {
+    try {
+      const cached = await deps.imageCache.get(imageSha256);
+      if (cached) {
+        publicAnalysis = cached;
+        cachedHit = true;
+      }
+    } catch {
+      // Proceed without cache on transient read error
     }
   }
 
@@ -102,30 +100,19 @@ export async function runIntakeAgent(
       eventTime: item.eventTime.toISOString(),
     });
 
-    const callModel = async (extraFeedback?: string): Promise<IntakeOutput> => {
-      return deps.llm.generateJson<IntakeOutput>({
+    let output: IntakeOutput | null = null;
+    try {
+      output = await generateJsonWithFeedbackRetry<IntakeOutput>(deps.llm, {
         systemPrompt: INTAKE_SYSTEM_PROMPT,
-        userPrompt: extraFeedback ? `${userPrompt}\n\n${extraFeedback}` : userPrompt,
+        userPrompt,
         schema: IntakeOutputSchema,
         image:
           imageBase64 && imageMimeType
             ? { base64: imageBase64, mimeType: imageMimeType }
             : undefined,
       });
-    };
-
-    let output: IntakeOutput | null = null;
-    try {
-      output = await callModel();
     } catch {
-      // Retry once with corrective feedback per AGENTS.md
-      try {
-        output = await callModel(
-          "Your previous output was invalid. Return strictly valid JSON matching the schema."
-        );
-      } catch {
-        needsReview = true;
-      }
+      needsReview = true;
     }
 
     if (output) {
@@ -142,7 +129,11 @@ export async function runIntakeAgent(
       hiddenDetailsList = item.type === "found" ? output.hiddenDetails : [];
 
       if (imageSha256) {
-        await deps.imageCache.set(imageSha256, publicAnalysis);
+        try {
+          await deps.imageCache.set(imageSha256, publicAnalysis);
+        } catch {
+          // Non-fatal cache write failure
+        }
       }
     }
   }
